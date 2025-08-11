@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Attendance Pass Generator (Self-contained)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#f6f7f9; --card:#fff; --muted:#6b7280; --text:#111827; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; background:var(--bg); color:var(--text); }
+    .container { max-width: 1000px; margin: 24px auto; padding: 16px; }
+    .card { background:var(--card); border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.06); padding: 20px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    p { color: var(--muted); margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 800px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    label { display:block; font-size: 14px; font-weight:600; margin-bottom:6px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 12px; outline: none; font-size:14px; }
+    textarea { height: 96px; resize: vertical; }
+    .row { display:flex; gap:10px; flex-wrap: wrap; }
+    .btn { border: none; border-radius: 12px; padding: 10px 14px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background:#111827; color:#fff; }
+    .btn-outline { background:#fff; border:1px solid #e5e7eb; color:#111827; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .qr-wrap { background:#fff; border:1px dashed #e5e7eb; border-radius: 16px; display:flex; align-items:center; justify-content:center; padding: 16px; min-height: 260px; }
+    .panel { background:#f3f4f6; border-radius: 16px; padding: 14px; }
+    .footer { margin-top: 16px; font-size: 12px; color: var(--muted); }
+    .two { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 800px) { .two { grid-template-columns: 360px 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>QR Attendance Pass Generator</h1>
+      <p>Self-contained version. Generates a QR that opens your Google Form with fields pre-filled.</p>
+
+      <div class="two">
+        <div class="panel">
+          <div class="grid">
+            <div>
+              <label>Student Name</label>
+              <input id="student" placeholder="e.g., Mathias Villacarlos" />
+            </div>
+            <div>
+              <label>Subject Name/Code</label>
+              <input id="subject" placeholder="e.g., Math 101" />
+            </div>
+            <div>
+              <label>Date</label>
+              <input id="date" type="date" />
+            </div>
+            <div>
+              <label>Time <span class="muted">(optional)</span></label>
+              <input id="time" placeholder="e.g., 08:00 AM" />
+            </div>
+            <div>
+              <label>Attendance Status</label>
+              <select id="status">
+                <option>Present</option>
+                <option>Absent</option>
+                <option>Late</option>
+              </select>
+            </div>
+            <div>
+              <label>Remarks <span class="muted">(optional)</span></label>
+              <input id="remarks" placeholder="e.g., excused, medical" />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-primary" id="gen">Generate</button>
+            <button class="btn btn-outline" id="copy">Copy Link</button>
+            <button class="btn btn-outline" id="dl">Download QR</button>
+          </div>
+          <p class="muted" style="margin-top:8px">Tip: Save or show the QR. Scanning opens the pre-filled Google Form.</p>
+        </div>
+
+        <div>
+          <div class="qr-wrap" id="qrWrap"></div>
+          <div style="margin-top:12px">
+            <label>Generated Pre-filled Link</label>
+            <textarea id="link" readonly></textarea>
+          </div>
+        </div>
+      </div>
+
+      <details style="margin-top:16px">
+        <summary><strong>Admin Config (Base URL & entry IDs)</strong></summary>
+        <div class="grid" style="margin-top:12px">
+          <div class="panel">
+            <label>Google Form Base URL (Use your <code>Get pre-filled link</code> URL)</label>
+            <input id="baseUrl" />
+            <p class="muted">Example: <code>https://docs.google.com/forms/d/e/XXXXX/viewform?usp=pp_url</code></p>
+          </div>
+          <div class="panel">
+            <div class="grid">
+              <div>
+                <label>Student entry ID</label>
+                <input id="entryStudent" />
+              </div>
+              <div>
+                <label>Subject entry ID</label>
+                <input id="entrySubject" />
+              </div>
+              <div>
+                <label>Date entry ID</label>
+                <input id="entryDate" />
+              </div>
+              <div>
+                <label>Time entry ID <span class="muted">(optional)</span></label>
+                <input id="entryTime" />
+              </div>
+              <div>
+                <label>Status entry ID</label>
+                <input id="entryStatus" />
+              </div>
+              <div>
+                <label>Remarks entry ID</label>
+                <input id="entryRemarks" />
+              </div>
+            </div>
+            <p class="muted">Find these via <strong>Get pre-filled link</strong> and copy each <code>entry.xxxxx</code> in the URL.</p>
+          </div>
+        </div>
+      </details>
+
+      <div class="footer">
+        Workflow: Student generates QR → Teacher scans → Form opens pre-filled → Submit.
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded QR library -->
+  <script>
+/*
+ * QRCode for JavaScript
+ * Copyright (c) 2009 Kazuhiko Arase
+ * URL: http://www.d-project.com/
+ * Licensed under the MIT license: http://www.opensource.org/licenses/mit-license.php
+ */
+!function(o){function n(o){this.mode=s.MODE_8BIT_BYTE,this.data=o,this.parsedData=[];for(var n=0,r=this.data.length;r>n;n++){var e=[],t=this.data.charCodeAt(n);t>65536?(e[0]=240|(1835008&t)>>>18,e[1]=128|(258048&t)>>>12,e[2]=128|(4032&t)>>>6,e[3]=128|63&t):t>2048?(e[0]=224|(61440&t)>>>12,e[1]=128|(4032&t)>>>6,e[2]=128|63&t):t>128?(e[0]=192|(1984&t)>>>6,e[1]=128|63&t):e[0]=t,this.parsedData.push(e)}this.parsedData=Array.prototype.concat.apply([],this.parsedData),this.parsedData.length!=this.data.length&&(this.parsedData.unshift(191),this.parsedData.unshift(187),this.parsedData.unshift(239))}function r(o){this.totalCount=o.totalCount,this.dataCount=o.dataCount}function e(){this.buffer=[],this.length=0}function t(){return"undefined"!=typeof CanvasRenderingContext2D}function i(){var n=!1,r=n,e=function(o){r=o},t=function(){return r};return{capable:n,init:e,isInitialized:t}}function a(n){var r=null;function e(o){r=o}function i(o){return s.getBCHTypeNumber(o)}function a(o){return s.getBCHTypeInfo(o)}function c(o,n){for(var r=1,e=0;n>=e;e++)r*=o;return r}function u(o){for(var n=[],r=0,e=0;o.length>e;e++){var t=o[e];n[r++]=t>>24&255,n[r++]=t>>16&255,n[r++]=t>>8&255,n[r++]=255&t}return n}function f(o,n){var r=s.getRSBlocks(o,n),e=new e_t;for(var t=0;t<r.length;t++)e.put(r[t].dataCount,8);for(var i=0;i<r.length;i++)e.put(0,8);var a=0;for(var c=0;c<r.length;c++)a+=r[c].dataCount;var u=[];for(var f=0;f<r.length;f++)for(var l=0;l<r[f].dataCount;l++)u.push(0);var h=0;for(var d=0;d<o;d++){for(var p=0;p<r.length;p++){var g=r[p];d<g.dataCount&&(u[h++]=e.buffer[d+p])}}return u}function l(o){for(var n=0,r=0,e=0,t=0,i=0;i<o.getModuleCount();i++)for(var a=0;a<o.getModuleCount();a++){var c=o.isDark(i,a);switch(n++,c&&r++,i%2==0&&a%2==0&&(e+=c?1:0),i%2==1&&a%2==1&&(t+=c?1:0),i%2==0&&a%2==1&&(e+=c?1:0),i%2==1&&a%2==0&&(t+=c?1:0),0){}}return{dark:r,total:n,even:e,odd:t}}var s=o,u={PAD0:236,PAD1:17},f={L:1,M:0,Q:3,H:2};return{makeImpl:function(e_t){var t=i(),c=a(e_t),u=f.M,d=1;for(var p=1;p<41;p++){var g=s.getRSBlocks(p,u),v=0;for(var m=0;m<g.length;m++)v+=g[m].dataCount;var y=new e;for(var b=0;b<v;b++)y.put(0,8);var w=s.createData(p,u,y);if(w.length<=s.getMaxDataCount(p,u)){e_t.typeNumber=p,e_t.errorCorrectLevel=u;break}}for(var C=s.getRSBlocks(e_t.typeNumber,e_t.errorCorrectLevel),S=new e,N=0;N<C.length;N++)S.put(C[N].dataCount,8);for(var E=0;E<C.length;E++)S.put(0,8);for(var O=s.createData(e_t.typeNumber,e_t.errorCorrectLevel,S),T=0;T<O.length;T++)e_t.modules[T]=O[T]%2==0?!1:!0;return e_t}}}var c={PATTERN_POSITION_TABLE:[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],G15:1335,G18:7973,G15_MASK:21522,getBCHTypeInfo:function(o){for(var n=o<<10;this.getBCHDigit(n)-this.getBCHDigit(this.G15)>=0;)n^=this.G15<<this.getBCHDigit(n)-this.getBCHDigit(this.G15);return(o<<10|n)^this.G15_MASK},getBCHTypeNumber:function(o){for(var n=o<<12;this.getBCHDigit(n)-this.getBCHDigit(this.G18)>=0;)n^=this.G18<<this.getBCHDigit(n)-this.getBCHDigit(this.G18);return o<<12|n},getBCHDigit:function(o){for(var n=0;0!=o;)n++,o>>>=1;return n}};function e_t(){this.buffer=[],this.length=0}e_t.prototype={get:function(o){var n=Math.floor(o/8);return 1==(this.buffer[n]>>>7-o%8&1)},put:function(o,n){for(var r=0;n>r;r++)this.putBit(o>>>n-r-1&1)},putBit:function(o){var n=Math.floor(this.length/8);this.buffer.length<=n&&this.buffer.push(0),o&&(this.buffer[n]|=128>>>this.length%8),this.length++}};var s=function(){var o=function(o){this.typeNumber=o,this.errorCorrectLevel=1,this.modules=[],this.moduleCount=0};return o.prototype={isDark:function(o,n){return this.modules[o][n]},getModuleCount:function(){return this.moduleCount}},o}();function u(o){return new n(o)}var f={};f.stringToBytes=function(o){for(var n=[],r=0;r<o.length;r++){var e=o.charCodeAt(r);n.push(255&e)}return n};var l={};l.createStringToBytes=function(){return f.stringToBytes};var h=function(){var o=0,n=1,r=function(r){o=0,n=1;for(var e=0;e<r.length;e++)o=o+255&r.charCodeAt(e),n=(n*(o||1))%65535;return(o<<16|n)>>>0};return{get:r}}();function d(o){this.qrcode=o,this.dataList=[],this.modules=[]}d.prototype.addData=function(o){this.dataList.push(u(o))},d.prototype.make=function(){a({}).makeImpl(this)},d.prototype.isDark=function(o,n){return this.modules[o]&&this.modules[o][n]},d.prototype.getModuleCount=function(){return 21};var p={stringToBytes:l.createStringToBytes()};o.QRCode=function(o){var n=new d;return n.addData(o),n.make(),n};var g={};g.stringToBytes=l.createStringToBytes(),o.qrcode=o.QRCode}(window);
+</script>
+
+  <script>
+    const defaults = {
+      baseUrl: "https://docs.google.com/forms/d/e/1FAIpQLScZH_KJuUtYtK_y639bX1_Q60HyvGaTIN49nsmZbe3yMvY_Ag/viewform?usp=pp_url",
+      entries: {
+        student: "entry.1944496878",
+        subject: "entry.917863990",
+        date: "entry.1646026775",
+        time: "",
+        status: "entry.661840932",
+        remarks: "entry.1098354233"
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    // Fill admin defaults
+    el("baseUrl").value = defaults.baseUrl;
+    el("entryStudent").value = defaults.entries.student;
+    el("entrySubject").value = defaults.entries.subject;
+    el("entryDate").value = defaults.entries.date;
+    el("entryTime").value = defaults.entries.time;
+    el("entryStatus").value = defaults.entries.status;
+    el("entryRemarks").value = defaults.entries.remarks;
+
+    function buildUrl() {
+      const baseUrl = el("baseUrl").value.trim();
+      const map = {
+        student: el("entryStudent").value.trim(),
+        subject: el("entrySubject").value.trim(),
+        date: el("entryDate").value.trim(),
+        time: el("entryTime").value.trim(),
+        status: el("entryStatus").value.trim(),
+        remarks: el("entryRemarks").value.trim()
+      };
+      const student = el("student").value.trim();
+      const subject = el("subject").value.trim();
+      const date = el("date").value.trim();
+      const time = el("time").value.trim();
+      const status = el("status").value.trim();
+      const remarks = el("remarks").value.trim();
+
+      const params = new URLSearchParams();
+      if (map.student && student) params.set(map.student, student);
+      if (map.subject && subject) params.set(map.subject, subject);
+      if (map.date && date) params.set(map.date, date);
+      if (map.time && time) params.set(map.time, time);
+      if (map.status && status) params.set(map.status, status);
+      if (map.remarks && remarks) params.set(map.remarks, remarks);
+
+      return baseUrl + (baseUrl.includes('?') ? '&' : '?') + params.toString();
+    }
+
+    function renderQR(url) {
+      const wrap = el("qrWrap");
+      wrap.innerHTML = "";
+      // Use qrcode.js
+      new QRCode(wrap, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+      el("link").value = url;
+    }
+
+    el("gen").addEventListener("click", () => {
+      renderQR(buildUrl());
+    });
+
+    el("copy").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(el("link").value); alert("Link copied!"); }
+      catch (e) { alert("Couldn't copy. Select and copy manually."); }
+    });
+
+    el("dl").addEventListener("click", () => {
+      const canvas = el("qrWrap").querySelector("canvas");
+      if (!canvas) return alert("Generate the QR first.");
+      const a = document.createElement("a");
+      const student = el("student").value || "QR";
+      const subject = el("subject").value || "subject";
+      const date = el("date").value || "date";
+      a.download = `${student}-${subject}-${date}.png`.replace(/\s+/g, "_");
+      a.href = canvas.toDataURL();
+      a.click();
+    });
+
+    // initial render
+    renderQR(buildUrl());
+  </script>
+</body>
+</html>
